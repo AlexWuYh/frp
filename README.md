@@ -124,11 +124,13 @@ Configure these repository settings under **Settings â†’ Secrets and variables â
 |---------|------|---------|
 | `DOCKER_HUB_USERNAME` | Secret | Docker Hub login username |
 | `DOCKER_HUB_TOKEN` | Secret | Access token with Read & Write access to both image repositories |
+| `DOCKER_HUB_DESCRIPTION_TOKEN` | Secret, optional | Admin-scoped Docker Hub token used only to synchronize the README description |
 | `DOCKER_HUB_NAMESPACE` | Variable, optional | Target username/organization; defaults to `wuuyh` |
 
 Create `frpc` and `frps` repositories in that namespace and grant the token's
 account permission to push to both. The README synchronization workflow uses
-the same namespace variable.
+the same namespace variable when `DOCKER_HUB_DESCRIPTION_TOKEN` is configured.
+That token needs Docker Hub admin scope; the image-push token does not.
 
 The workflow runs daily at **03:17 Asia/Shanghai (19:17 UTC)**, on pushes to
 `main` and development branches, on matching release tags, and manually.

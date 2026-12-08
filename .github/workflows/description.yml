@@ -1,6 +1,7 @@
 name: GitHub Actions Description Updater
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -11,24 +12,34 @@ on:
 jobs:
   dockerHubDescription:
     runs-on: ubuntu-latest
+    env:
+      # Docker Hub README updates require an admin-scoped token. Keep this
+      # separate from DOCKER_HUB_TOKEN, which only needs image push access.
+      DOCKER_HUB_DESCRIPTION_TOKEN: ${{ secrets.DOCKER_HUB_DESCRIPTION_TOKEN }}
     steps:
+      - name: Skip without admin-scoped Docker Hub token
+        if: env.DOCKER_HUB_DESCRIPTION_TOKEN == ''
+        run: echo "DOCKER_HUB_DESCRIPTION_TOKEN is not configured; skipping README synchronization."
       - name: Checkout
+        if: env.DOCKER_HUB_DESCRIPTION_TOKEN != ''
         uses: actions/checkout@v6.0.2
       - name: Docker Hub Description
+        if: env.DOCKER_HUB_DESCRIPTION_TOKEN != ''
         uses: christian-korneck/update-container-description-action@v1
         env:
           DOCKER_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
-          DOCKER_PASS: ${{ secrets.DOCKER_HUB_TOKEN }}
+          DOCKER_PASS: ${{ secrets.DOCKER_HUB_DESCRIPTION_TOKEN }}
         with:
           destination_container_repo: ${{ vars.DOCKER_HUB_NAMESPACE || 'wuuyh' }}/frpc
           provider: dockerhub
           short_description: ${{ github.event.repository.description }}
           readme_file: "README.md"
       - name: Docker Hub Description
+        if: env.DOCKER_HUB_DESCRIPTION_TOKEN != ''
         uses: christian-korneck/update-container-description-action@v1
         env:
           DOCKER_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
-          DOCKER_PASS: ${{ secrets.DOCKER_HUB_TOKEN }}
+          DOCKER_PASS: ${{ secrets.DOCKER_HUB_DESCRIPTION_TOKEN }}
         with:
           destination_container_repo: ${{ vars.DOCKER_HUB_NAMESPACE || 'wuuyh' }}/frps
           provider: dockerhub
