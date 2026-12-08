@@ -20,7 +20,7 @@ jobs:
           DOCKER_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
           DOCKER_PASS: ${{ secrets.DOCKER_HUB_TOKEN }}
         with:
-          destination_container_repo: wuuyh/frpc
+          destination_container_repo: ${{ vars.DOCKER_HUB_NAMESPACE || 'wuuyh' }}/frpc
           provider: dockerhub
           short_description: ${{ github.event.repository.description }}
           readme_file: "README.md"
@@ -30,7 +30,7 @@ jobs:
           DOCKER_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
           DOCKER_PASS: ${{ secrets.DOCKER_HUB_TOKEN }}
         with:
-          destination_container_repo: wuuyh/frps
+          destination_container_repo: ${{ vars.DOCKER_HUB_NAMESPACE || 'wuuyh' }}/frps
           provider: dockerhub
           short_description: ${{ github.event.repository.description }}
           readme_file: "README.md"

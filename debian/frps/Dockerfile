@@ -1,8 +1,11 @@
-ARG GOLANG_VERSION=1.25.8
+ARG GOLANG_VERSION=1.26
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim AS node
+
 FROM --platform=$BUILDPLATFORM golang:${GOLANG_VERSION}-trixie AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
+ARG TARGETVARIANT
 
 # Switch to the user
 USER root
@@ -10,24 +13,26 @@ USER root
 # Set the workdir
 WORKDIR /root
 
-ARG FRP_VERSION=0.69.1
+ARG FRP_VERSION=0.72.0
 ENV FRP_VERSION=${FRP_VERSION}
 
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+
 RUN set -eux \
+    && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get -qqy update  \
     && apt-get -qqy install --no-install-recommends \
     make \
-    nodejs \
     ca-certificates \
     wget \
-    npm \
     && wget -c https://github.com/fatedier/frp/archive/refs/tags/v${FRP_VERSION}.tar.gz \
     && tar zxvf v${FRP_VERSION}.tar.gz \
     && cd frp-${FRP_VERSION} \
-    && sed -i 's/$(MAKE) -C web\/frps build/$(MAKE) -C web\/frps install build/' Makefile \
-    && sed -i 's/$(MAKE) -C web\/frpc build/$(MAKE) -C web\/frpc install build/' Makefile \
-    && sed -i 's/CGO_ENABLED=0/CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}/' Makefile \
-    && make \
+    && make -C web/frps install build \
+    && make -C web/frpc install build \
+    && if [ "${TARGETARCH}" = arm ]; then export GOARM="${TARGETVARIANT#v}"; fi \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} make frps \
     && cp -rfv bin conf /root/ \
     && apt-get -qqy --purge autoremove \
     && apt-get -qqy clean \
@@ -37,12 +42,12 @@ RUN set -eux \
 
 
 FROM debian:trixie
-ARG FRP_VERSION=0.69.1
+ARG FRP_VERSION=0.72.0
 
 # OCI annotations to image
 LABEL org.opencontainers.image.authors="wuuyh" \
     org.opencontainers.image.title="frps Image Based On Debian" \
-    org.opencontainers.image.description="Docker Images for frps On Debian. (i386,amd64,arm32v5,arm32v7,arm64,mips64le,ppc64le,s390x)" \
+    org.opencontainers.image.description="Docker Images for frps On Debian. (i386,amd64,arm32v5,arm32v7,arm64,riscv64,ppc64le,s390x)" \
     org.opencontainers.image.documentation="https://hub.docker.com/r/wuuyh/frps" \
     org.opencontainers.image.base.name="wuuyh/frps:debian" \
     org.opencontainers.image.licenses="MIT" \

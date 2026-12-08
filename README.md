@@ -12,7 +12,7 @@
 
 Docker Images for Frp Based on Alpine and Debian.
 
-(amd64, arm32v5, arm32v6, arm32v7, arm64v8, i386, mips64le, ppc64le,riscv64, s390x)
+(amd64, arm32v5, arm32v6, arm32v7, arm64v8, i386, ppc64le, riscv64, s390x)
 
 ### [Documentation](https://gofrp.org/en/)
 
@@ -64,30 +64,30 @@ wuuyh
 
 Alpine (linux/386,linux/amd64,linux/arm/v6,linux/arm/v7,linux/arm64,linux/ppc64le,linux/riscv64,linux/s390x)
 
-Debian (linux/386,linux/amd64,linux/arm/v5,linux/arm/v7,linux/arm64,linux/mips64le,linux/ppc64le,linux/s390x)
+Debian (linux/386,linux/amd64,linux/arm/v5,linux/arm/v7,linux/arm64,linux/riscv64,linux/ppc64le,linux/s390x)
 
 - Supported Tags:
 
 Alpine:
 
     - latest
-    - 0.69-alpine3.23
-    - 0.69.1-alpine3.23
-    - 0.69-alpine
-    - 0.69.1-alpine
+    - 0.72-alpine3.23
+    - 0.72.0-alpine3.23
+    - 0.72-alpine
+    - 0.72.0-alpine
     - alpine3.23
     - alpine
-    - 0.69
-    - 0.69.1
+    - 0.72
+    - 0.72.0
 
 Debian:
 
     - trixie
     - debian
-    - 0.69-trixie
-    - 0.69.1-trixie
-    - 0.69-debian
-    - 0.69.1-debian
+    - 0.72-trixie
+    - 0.72.0-trixie
+    - 0.72-debian
+    - 0.72.0-debian
 
 ## Base Images
 
@@ -95,15 +95,71 @@ Debian:
 
 | Variant | Builder Stage               | Runtime Stage    |
 |---------|-----------------------------|------------------|
-| Alpine  | `golang:1.25.8-alpine3.23`  | `alpine:3.23.2`  |
-| Debian  | `golang:1.25.8-trixie`      | `debian:trixie`  |
+| Alpine  | `golang:1.26-alpine3.23`    | `alpine:3.23.2`  |
+| Debian  | `golang:1.26-trixie`        | `debian:trixie`  |
+
+The table shows the local Dockerfile defaults. CI reads the selected upstream
+release's `go.mod` and passes its Go major/minor version as `GOLANG_VERSION`.
+The Debian builder uses Node.js 24 from `node:24-trixie-slim` for the web assets;
+the final runtime image contains neither Node.js nor Go.
 
 ### Bumping base image versions
 
-- **Alpine** — edit the `FROM` line in `alpine/{frpc,frps}/Dockerfile` directly. Pin the runtime tag (e.g. `alpine:3.23.2`) and the builder tag together.
-- **Debian** — change `GOLANG_VERSION` in two places: the `ARG GOLANG_VERSION=...` default in `debian/{frpc,frps}/Dockerfile`, AND the `GOLANG_VERSION=...` entry in the `build-args` of `.github/workflows/debian-{frpc,frps}.yml`. The `debian:trixie` runtime tag is a rolling tag that tracks Debian 13.
+- **Alpine** — update the runtime `FROM` and builder's Alpine suffix in `alpine/{frpc,frps}/Dockerfile`. When changing the Alpine minor version, also update its tag aliases in `.github/workflows/publish.yml`.
+- **Debian** — the `debian:trixie` runtime tag tracks Debian 13. When changing the Debian release, update both Dockerfiles and their corresponding aliases in `.github/workflows/publish.yml`.
+- **Go** — local builds use the `ARG GOLANG_VERSION` default in each Dockerfile; CI resolves the version from upstream automatically. That Go version's image must be available for the selected Alpine/Debian base.
 
 > Go's Docker Hub tags don't always ship the latest patch on every base. If a build fails with `image: not found`, verify the requested Go version is still being published for that base on the [golang tags page](https://hub.docker.com/_/golang/tags).
+
+## Automatic source builds and Docker Hub publishing
+
+`.github/workflows/publish.yml` builds the four combinations of Alpine/Debian
+and frpc/frps. It resolves one stable release from `fatedier/frp` for all jobs,
+downloads that release's source during the Docker build, builds the web assets
+and Go binary, and publishes multi-platform images to Docker Hub.
+
+Configure these repository settings under **Settings → Secrets and variables → Actions**:
+
+| Setting | Kind | Purpose |
+|---------|------|---------|
+| `DOCKER_HUB_USERNAME` | Secret | Docker Hub login username |
+| `DOCKER_HUB_TOKEN` | Secret | Access token with Read & Write access to both image repositories |
+| `DOCKER_HUB_NAMESPACE` | Variable, optional | Target username/organization; defaults to `wuuyh` |
+
+Create `frpc` and `frps` repositories in that namespace and grant the token's
+account permission to push to both. The README synchronization workflow uses
+the same namespace variable.
+
+The workflow runs daily at **03:17 Asia/Shanghai (19:17 UTC)**, on pushes to
+`main` and development branches, on matching release tags, and manually.
+Only the default branch and release tags publish images. Pull requests and
+development branches compile `linux/amd64` without logging in to Docker Hub;
+publishing runs build all listed architectures.
+
+Every scheduled/default-branch build of the latest upstream release refreshes
+`latest`, `alpine`, `alpine3.23`, `debian`, `trixie`, and the matching version
+aliases. Scheduled runs also refresh the `nightly` aliases. The unqualified
+`latest` remains Alpine. Manually building an older release or pushing a version
+tag builds that exact release and publishes its full version tags; an older
+release does not replace stable or minor-version aliases.
+
+To publish immediately, open **Actions → Build and publish frp images → Run workflow**,
+select `main`, and leave `frp_version` empty for the latest upstream release.
+Specify a stable version such as `0.72.0` to build it explicitly. Job summaries
+record the upstream version, image tags, and pushed image digest.
+
+Public repositories can have scheduled workflows disabled after 60 days without
+repository activity. If the workflow shows `disabled_inactivity`, re-enable it
+in Actions or run `gh workflow enable publish.yml`, then run it once manually.
+New workflow files must first be committed and pushed to the default branch.
+
+Local release-selection checks:
+
+```bash
+python3 -m unittest discover -s .github/tests -v
+shellcheck .github/scripts/resolve-release.sh
+actionlint .github/workflows/publish.yml .github/workflows/description.yml
+```
 
 ## Ads
 

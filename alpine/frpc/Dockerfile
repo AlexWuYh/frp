@@ -1,7 +1,9 @@
-FROM --platform=$BUILDPLATFORM golang:1.25.8-alpine3.23 AS builder
+ARG GOLANG_VERSION=1.26
+FROM --platform=$BUILDPLATFORM golang:${GOLANG_VERSION}-alpine3.23 AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
+ARG TARGETVARIANT
 
 # Switch to the user
 USER root
@@ -9,7 +11,7 @@ USER root
 # Set the workdir
 WORKDIR /root
 
-ARG FRP_VERSION=0.69.1
+ARG FRP_VERSION=0.72.0
 ENV FRP_VERSION=${FRP_VERSION}
 
 RUN apk add --no-cache make \
@@ -18,15 +20,15 @@ RUN apk add --no-cache make \
     && wget -c https://github.com/fatedier/frp/archive/refs/tags/v${FRP_VERSION}.tar.gz \
     && tar zxvf v${FRP_VERSION}.tar.gz \
     && cd frp-${FRP_VERSION} \
-    && sed -i 's/$(MAKE) -C web\/frps build/$(MAKE) -C web\/frps install build/' Makefile \
-    && sed -i 's/$(MAKE) -C web\/frpc build/$(MAKE) -C web\/frpc install build/' Makefile \
-    && sed -i 's/CGO_ENABLED=0/CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}/' Makefile \
-    && make \
+    && make -C web/frps install build \
+    && make -C web/frpc install build \
+    && if [ "${TARGETARCH}" = arm ]; then export GOARM="${TARGETVARIANT#v}"; fi \
+    && CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} make frpc \
     && cp -rfv bin conf /root/
 
 
 FROM alpine:3.23.2
-ARG FRP_VERSION=0.69.1
+ARG FRP_VERSION=0.72.0
 
 # OCI annotations to image
 LABEL org.opencontainers.image.authors="wuuyh" \
